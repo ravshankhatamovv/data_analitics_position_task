@@ -1,0 +1,51 @@
+# version: "3.7"
+
+services:
+  
+  sigma:
+    build: .
+    hostname: sigma
+    container_name: sigma-microservice
+    depends_on:
+      - redis-cache-sigma
+      - postgres-sigma
+    env_file:
+      - .env
+    ports:
+      - "8005:8004"
+    networks:
+      - microservices
+    restart: always
+    volumes:
+      - .:/messenger  
+
+  redis-cache-sigma:
+    image: redis:7.2.1
+    networks:
+      - microservices
+    environment:
+      - TZ=Asia/Tashkent
+
+  postgres-sigma:
+    image: postgres:15
+    container_name: postgres-sigma
+    restart: always
+    environment:
+      POSTGRES_USER: sigma
+      POSTGRES_PASSWORD: sigma123
+      POSTGRES_DB: sigma
+      TZ: Asia/Tashkent
+    volumes:
+      - postgres_sigma_db:/var/lib/postgresql/data
+    networks:
+      - microservices
+    ports:
+      - "5434:5432"  # optional, if you want external access
+
+networks:
+  microservices:
+    name: microservices
+    external: true
+
+volumes:
+  postgres_sigma_db:

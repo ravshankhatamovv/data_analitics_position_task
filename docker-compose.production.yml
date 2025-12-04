@@ -1,0 +1,37 @@
+# version: "3.7"
+
+services:
+  
+  sigma:
+    build: .
+    hostname: sigma
+    container_name: sigma-microservice
+    depends_on:
+      - redis-cache-sigma
+    env_file:
+      - .env
+    ports:
+      - "8005:8004"
+    networks:
+      - microservices
+    restart: always
+    
+    volumes:
+      - .:/messenger  
+  redis-cache-sigma:
+    image: redis:7.2.1
+    deploy:
+      mode: global
+      restart_policy:
+        condition: on-failure
+    networks:
+      - microservices
+    environment:
+      - TZ=Asia/Tashkent
+
+networks:
+  microservices:
+    name: microservices
+    external: true
+
+
