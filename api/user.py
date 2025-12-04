@@ -96,8 +96,7 @@ async def get_user_expenses(
     user_id: int,
     db: AsyncSession = Depends(get_db)
 ):
-    """Get total expenses of the current user"""
-
+  
     user = await user_crud.get_totals(db, user_id=user_id)
   
     return user
