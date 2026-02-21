@@ -21,3 +21,7 @@ class BaseModel(Base):
     is_active = Column(Boolean, default=True, index=True)
 
 
+class FirebaseToken(BaseModel):
+    __tablename__ = "firebase"
+
+    pass

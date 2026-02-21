@@ -1,34 +1,31 @@
-import code
-from pydantic import BaseModel, EmailStr, condecimal, conint, Field
-from datetime import datetime, date
-from typing import Optional, List, Dict
+from pydantic import BaseModel, Field, ConfigDict
+from typing import Optional
+from datetime import datetime
 
 
 class ProductBase(BaseModel):
-    name: Optional[str] = None
-    price: Optional[float] = Field(default=None, gt=0, description="Price must be greater than zero")
+    product_id: str = Field(..., min_length=1, max_length=50, description="Mahsulot kodi (masalan: P001)")
+    product_name: Optional[str] = Field(None, max_length=255)
+    category: Optional[str] = Field(None, max_length=100)
+    cost_price: Optional[float] = Field(None, ge=0, description="Tannarx 0 dan kichik bo'lishi mumkin emas")
 
 class ProductCreate(ProductBase):
-    """
-    Schema for creating a new User entry.
-    """
-    pass
-class ProductUpdate(ProductBase):
-    """"
-    Schema for updating an existing User entry.
-    """
     pass
 
+class ProductUpdate(BaseModel):
+    product_name: Optional[str] = None
+    category: Optional[str] = None
+    cost_price: Optional[float] = Field(None, ge=0)
+    is_active: Optional[bool] = None
 
-class ProductRead(ProductBase):
+
+class ProductResponse(ProductBase):
     id: int
     is_active: bool
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
-
+    model_config = ConfigDict(from_attributes=True)
 
 class ProductDataUploading(BaseModel):
     message: str

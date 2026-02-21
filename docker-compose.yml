@@ -1,14 +1,11 @@
-# version: "3.7"
-
 services:
-  
-  sigma:
+
+  task:
     build: .
-    hostname: sigma
-    container_name: sigma-microservice
+    container_name: task-microservice
     depends_on:
-      - redis-cache-sigma
-      - postgres-sigma
+      - redis-cache-task
+      - postgres-task
     env_file:
       - .env
     ports:
@@ -17,35 +14,46 @@ services:
       - microservices
     restart: always
     volumes:
-      - .:/messenger  
-
-  redis-cache-sigma:
-    image: redis:7.2.1
+      - .:/messenger
+  celery-worker-task:
+    build: .
+    container_name: celery-worker-task
+    command: celery -A celery_tasks.worker.app worker --loglevel=info
+    depends_on:
+      - redis-cache-task
+      - postgres-task
     networks:
       - microservices
-    environment:
-      - TZ=Asia/Tashkent
+    restart: always
 
-  postgres-sigma:
+  redis-cache-task:
+    image: redis:7
+    container_name: redis-cache-task
+    restart: always
+    networks:
+      - microservices
+    command: redis-server --appendonly yes
+
+  postgres-task:
     image: postgres:15
-    container_name: postgres-sigma
+    container_name: postgres-task
     restart: always
     environment:
-      POSTGRES_USER: sigma
-      POSTGRES_PASSWORD: sigma123
-      POSTGRES_DB: sigma
-      TZ: Asia/Tashkent
+      POSTGRES_USER: task
+      POSTGRES_PASSWORD: task123
+      POSTGRES_DB: task
     volumes:
-      - postgres_sigma_db:/var/lib/postgresql/data
+      - postgres_task_db:/var/lib/postgresql/data
     networks:
       - microservices
     ports:
-      - "5434:5432"  # optional, if you want external access
+      - "5434:5432"
+
+
 
 networks:
   microservices:
-    name: microservices
     external: true
 
 volumes:
-  postgres_sigma_db:
+  postgres_task_db:

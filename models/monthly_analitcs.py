@@ -16,20 +16,16 @@ from sqlalchemy import (
     text,
     Integer,
     Float,
+    Index
 )
 
 from sqlalchemy.sql import func
 
 
 
-class User(BaseModel):
-    """
-    Docstring for User:
-    Represents a user in the system.    
-    """
+class AnalyticsMonthly(BaseModel):
+    __tablename__ = "analytics_monthly"
 
-    __tablename__ = "users"
-    name = Column(String, nullable=True)
-    email = Column(String, nullable=False)
-
-    orders = relationship("Order", back_populates="user")
+    month = Column(Date, index=True)
+    total_revenue = Column(Float)
+    total_profit = Column(Float)

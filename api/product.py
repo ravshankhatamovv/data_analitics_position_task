@@ -6,7 +6,7 @@ from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 from models import Product
-from schemas.product import ProductDataUploading, ProductRead, ProductCreate, ProductUpdate
+from schemas.product import ProductDataUploading, ProductResponse, ProductCreate, ProductUpdate
 from api.dependencies import get_db
 from crud.product import product_crud
 from pydantic import ValidationError
@@ -28,65 +28,66 @@ async def create_products(
     command: ProductDataUploading,
     db: AsyncSession = Depends(get_db),
 ):
-    
     """
-    as a message 'start' to initiate the bulk upload.
-    """ 
-
+    just send 'start' to create all datas
+    """
     if command.message.lower() != "start":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid message to start bulk uploading."
         )
     
-    csv_path = os.path.join(PROJECT_ROOT, "files", "products_big1.csv")
+    csv_path = os.path.join(PROJECT_ROOT, "files", "products.csv")
     
     if not os.path.exists(csv_path):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"CSV file not found at {csv_path}"
-        )
-
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="CSV file not found.")
+    # --- DATA READING  ---
     df = pd.read_csv(csv_path)
 
-    from pydantic import EmailStr
-    products = []
+    # --- DATA CLEANING  ---
+    df = df.drop_duplicates(subset=['product_id'], keep='first')
+
+    required_columns = ['product_id', 'product_name', 'cost_price', 'category']
+    df = df.dropna(subset=required_columns)
+
+    initial_count = len(df)
+    df = df[df['cost_price'] > 0]
+    
+    df['category'] = df['category'].fillna('Other')
+
+    if not df.empty:
+        mean_price = df['cost_price'].mean()
+        df = df[df['cost_price'] < (mean_price * 100)] 
+
+    if df.empty:
+        raise HTTPException(status_code=400, detail="No valid products left after cleaning.")
+
+    # --- BULK PREPARATION ---
+
+    products_to_create = []
     for _, row in df.iterrows():
-        price_value = row['price']
-        name_value = row['name']
+        products_to_create.append({
+            "product_id": str(row['product_id']),
+            "product_name": str(row['product_name']),
+            "cost_price": float(row['cost_price']),
+            "category": str(row['category']),
+            "is_active": True
+        })
 
-        if pd.isna(price_value) or pd.isna(name_value):
-            continue 
-
-        try:
-            products.append(ProductCreate(price=price_value, name=name_value))
-        except ValidationError:
-            continue
-
-    if not products:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No valid producs found in CSV."
-        )
+    # --- DATABASE OPERATIONS ---
 
     try:
-       
-        await product_crud.product_bulk_create(db=db, objs_in=products)
-    except IntegrityError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Integrity error occurred while creating products. {str(e)}"
-        )
-    except SQLAlchemyError as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database error occurred while creating products. {str(e)}"
-        )
+        await product_crud.product_bulk_create(db=db, objs_in=products_to_create)
+        await db.commit()
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=f"Database error: {str(e)}")
 
-    return {"detail": f"Successfully created {len(products)} products."}
-
-
-@router.get("/list", response_model=Page[ProductRead])
-async def read_products(params: Params = Depends(), db: AsyncSession = Depends(get_db)):
-    query = await product_crud.get_products(db)
-    return await sqlalchemy_paginate(db, query, params)
+    return {
+        "detail": "Cleaning and upload successful",
+        "stats": {
+            "total_read": initial_count,
+            "successfully_uploaded": len(products_to_create),
+            "removed_invalid": initial_count - len(products_to_create)
+        }
+    }

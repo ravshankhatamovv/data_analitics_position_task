@@ -3,7 +3,7 @@
 from sqlalchemy import update, func
 from crud.base import CRUDBase
 from models import Product
-from schemas.product import ProductBase, ProductCreate, ProductRead,ProductUpdate 
+from schemas.product import ProductBase, ProductCreate, ProductResponse,ProductUpdate 
 from typing import Optional, TypeVar, Literal
 from fastapi import (
     HTTPException,
@@ -27,22 +27,32 @@ class CRUDProduct(CRUDBase[Product, ProductCreate, ProductUpdate]):
 
 
 
-    async def product_bulk_create(self, db: AsyncSession, objs_in: List[ProductCreate]) -> None:
-        valid_objs = [obj for obj in objs_in if obj.price and obj.name]
+    async def product_bulk_create(self, db: AsyncSession, objs_in: list):
+
+        valid_objs = []
+
+        for obj in objs_in:
+            if isinstance(obj, dict):
+                data = obj
+            else:
+                data = obj.dict()
+
+            if data.get("cost_price") and data.get("product_name"):
+                valid_objs.append(data)
+
         if not valid_objs:
             return
 
-        stmt = insert(self.model).values([obj.dict() for obj in valid_objs])
+        stmt = insert(self.model).values(valid_objs)
+
         try:
             await db.execute(stmt)
             await db.commit()
-        except IntegrityError as e:
+
+        except Exception:
             await db.rollback()
             raise
-        except SQLAlchemyError as e:
-            await db.rollback()
-            raise
-    
+        
     async def get_products( 
         self,
         db: AsyncSession,
@@ -50,6 +60,17 @@ class CRUDProduct(CRUDBase[Product, ProductCreate, ProductUpdate]):
         """Return multiple objects with pagination and sorting"""
         query = select(self.model)
         return query
+
+    async def get_all_id_cost_price(self, db: AsyncSession):
+
+        result = await db.execute(
+            select(
+                self.model.product_id,
+                self.model.cost_price
+            )
+        )
+
+        return result.all()
 
 
 product_crud: CRUDProduct = CRUDProduct(Product)

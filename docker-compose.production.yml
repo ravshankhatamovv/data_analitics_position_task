@@ -26,14 +26,14 @@ services:
     environment:
       - TZ=Asia/Tashkent
 
-  postgres-sigma:
+  postgres-task:
     image: postgres:15
-    container_name: postgres-sigma
+    container_name: postgres-task
     restart: always
     environment:
-      POSTGRES_USER: sigma
-      POSTGRES_PASSWORD: sigma123
-      POSTGRES_DB: sigma
+      POSTGRES_USER: task
+      POSTGRES_PASSWORD: task123
+      POSTGRES_DB: task
       TZ: Asia/Tashkent
     volumes:
       - postgres_sigma_db:/var/lib/postgresql/data

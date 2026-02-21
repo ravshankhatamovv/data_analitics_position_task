@@ -19,12 +19,30 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 import redis.asyncio as redis
-CELERY_BROKER_URL = "redis://redis-cache-celery:6379/0"  # Use Redis as the broker
-redis_client = redis.from_url(CELERY_BROKER_URL, decode_responses=True)
+
+CELERY_BROKER_URL = "redis://redis-cache-task:6379/0"
 
 
-from api.user import router as user_router
-from api.order import router as order_router
+class RedisClient:
+
+    def __init__(self):
+        self.client = None
+
+    async def connect(self):
+        if not self.client:
+            self.client = redis.from_url(
+                CELERY_BROKER_URL,
+                decode_responses=True
+            )
+
+        return self.client
+
+
+redis_client = RedisClient()
+
+
+from api.analitcs import router as analitcs_router
+from api.sales import router as order_router
 from api.product import router as product_router
 
 from dotenv import load_dotenv
@@ -125,8 +143,7 @@ app.add_middleware(
 
 
 # app.include_router(api.router)
-
-app.include_router(user_router, prefix="/api")
+app.include_router(analitcs_router, prefix="/api")
 app.include_router(order_router, prefix="/api")
 app.include_router(product_router, prefix="/api")
 

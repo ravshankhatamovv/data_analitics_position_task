@@ -65,7 +65,6 @@ watchfiles
 websockets
 yarl
 requests
-
 PyAMQP
 pytz
 smpplib
@@ -78,15 +77,8 @@ geopy
 certifi
 boto3
 authlib
-twilio
-beautifulsoup4==4.6.3
 slowapi==0.1.9
-GeoAlchemy2==0.18.0
 us==3.2.0
-google-api-python-client
-google-auth
-google-auth-oauthlib
-google-auth-httplib2
 asgiref>=3.8.1
 python-magic==0.4.27
 celery[redis]
@@ -96,3 +88,6 @@ pgeocode==0.5.0
 bcrypt==4.0.1 
 passlib==1.7.4
 pytest-playwright
+scikit-learn 
+numpy 
+pandas
